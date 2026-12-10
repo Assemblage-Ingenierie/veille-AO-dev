@@ -7,6 +7,8 @@ from filters import classify
 log = logging.getLogger(__name__)
 
 BM_API = "https://search.worldbank.org/api/v2/procnotices"
+BM_PAGE_SIZE = 500      # avis par appel
+BM_MAX_PAGES = 10       # garde-fou (5 000 avis)
 
 _LANG_MAP = {
     "English":             "Anglais",
@@ -32,7 +34,7 @@ def fetch_bm() -> list:
     today = date.today().isoformat()
     params = {
         "format": "json",
-        "rows": 500,
+        "rows": BM_PAGE_SIZE,
         "srt": "submission_deadline_date",
         "order": "asc",
         "deadline_strdate": today,
@@ -40,15 +42,30 @@ def fetch_bm() -> list:
         "srce": "both",
     }
 
-    try:
-        resp = requests.get(BM_API, params=params, timeout=40)
-        resp.raise_for_status()
-        data = resp.json()
-    except Exception as e:
-        log.error(f"BM requête échouée : {e}")
-        raise
+    # L'API renvoie au plus `rows` avis par appel (500) : on pagine avec `os`
+    # (décalage) jusqu'au total annoncé. Sans cela, les avis aux dates limites
+    # les plus lointaines — souvent les plus récents — étaient perdus (563 ouverts
+    # le 10/12/2026, 500 lus).
+    raw: list = []
+    total = None
+    for page in range(BM_MAX_PAGES):
+        try:
+            resp = requests.get(BM_API, params={**params, "os": page * BM_PAGE_SIZE}, timeout=40)
+            resp.raise_for_status()
+            data = resp.json()
+        except Exception as e:
+            log.error(f"BM requête échouée (décalage {page * BM_PAGE_SIZE}) : {e}")
+            raise
+        batch = data.get("procnotices", [])
+        raw.extend(batch)
+        try:
+            total = int(data.get("total"))
+        except (TypeError, ValueError):
+            total = None
+        if not batch or len(batch) < BM_PAGE_SIZE or (total is not None and len(raw) >= total):
+            break
+    log.info(f"BM : {len(raw)} avis reçus sur {total if total is not None else '?'} annoncés")
 
-    raw = data.get("procnotices", [])
     if not raw:
         log.warning("BM : aucun avis reçu")
         return []

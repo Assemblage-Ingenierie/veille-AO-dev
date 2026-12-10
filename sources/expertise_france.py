@@ -4,7 +4,7 @@ import re
 import time
 
 from filters import classify
-from config import EF_SEARCH_URL, EF_PAGE_URL, EF_TIMEOUT, EF_MAX_PAGES
+from config import EF_SEARCH_URL, EF_PAGE_URL, EF_MAX_PAGES
 
 log = logging.getLogger(__name__)
 
@@ -86,15 +86,43 @@ def _parse_item(item) -> "dict | None":
     }
 
 
-def _fetch_page(session, url: str) -> list:
+_PAGE_LINK_RE = re.compile(r"/search/index/page/(\d+)")
+RETRIES = 3            # le serveur gestmax renvoie souvent une erreur 500 passagère
+RETRY_WAIT = 1.0       # secondes, doublées à chaque nouvel essai
+# Une page saine répond en < 1 s ; une page en erreur met ~20 s à renvoyer son 500.
+# On abandonne l'essai au bout de PAGE_TIMEOUT, et toute la lecture au bout de
+# TIME_BUDGET, pour rester loin de la limite d'exécution Vercel (300 s).
+PAGE_TIMEOUT = 8
+TIME_BUDGET = 120
+
+
+def _get_soup(session, url: str):
+    """Page HTML, avec nouvel essai sur erreur passagère (500, coupure réseau)."""
     from bs4 import BeautifulSoup
-    r = session.get(url, timeout=EF_TIMEOUT)
-    r.raise_for_status()
-    try:
-        soup = BeautifulSoup(r.content, "lxml")
-    except Exception:
-        soup = BeautifulSoup(r.content, "html.parser")
+    last = None
+    for attempt in range(RETRIES):
+        if attempt:
+            time.sleep(RETRY_WAIT * 2 ** (attempt - 1))
+        try:
+            r = session.get(url, timeout=PAGE_TIMEOUT)
+            r.raise_for_status()
+            try:
+                return BeautifulSoup(r.content, "lxml")
+            except Exception:
+                return BeautifulSoup(r.content, "html.parser")
+        except Exception as e:
+            last = e
+    raise last
+
+
+def _items(soup) -> list:
     return soup.find_all("div", class_="list-group-item")
+
+
+def _last_page(soup) -> int:
+    """Numéro de la dernière page d'après les liens de pagination (1 si absents)."""
+    nums = [int(n) for a in soup.find_all("a", href=True) for n in _PAGE_LINK_RE.findall(a["href"])]
+    return min(max(nums, default=1), EF_MAX_PAGES)
 
 
 def fetch_expertise_france() -> list:
@@ -106,29 +134,39 @@ def fetch_expertise_france() -> list:
     all_notices: list = []
     seen: set = set()
 
-    for page in range(1, EF_MAX_PAGES + 1):
-        url = EF_SEARCH_URL if page == 1 else EF_PAGE_URL.format(page=page)
-        try:
-            if page > 1:
-                time.sleep(0.6)
-            items = _fetch_page(session, url)
-        except Exception as e:
-            log.warning(f"Expertise France page {page} échouée : {e}")
-            break
-
-        new = 0
+    def keep(items):
         for it in items:
             n = _parse_item(it)
             if n and n["id"] not in seen:
                 seen.add(n["id"])
                 all_notices.append(n)
-                new += 1
 
-        # Fin : page vide, ou aucune nouvelle offre (paginateur qui reboucle).
-        if not items or new == 0:
+    first = _get_soup(session, EF_SEARCH_URL)   # page 1 indispensable : l'erreur remonte
+    keep(_items(first))
+    last_page = _last_page(first)
+
+    # Une page en échec ne doit plus interrompre la lecture des suivantes.
+    failed = []
+    started = time.monotonic()
+    for page in range(2, last_page + 1):
+        if time.monotonic() - started > TIME_BUDGET:
+            failed.extend(range(page, last_page + 1))
+            log.warning(f"Expertise France : temps imparti dépassé, pages {page} à {last_page} non lues")
             break
+        time.sleep(0.6)
+        try:
+            keep(_items(_get_soup(session, EF_PAGE_URL.format(page=page))))
+        except Exception as e:
+            failed.append(page)
+            log.warning(f"Expertise France page {page} échouée après {RETRIES} essais : {e}")
 
-    log.info(f"Expertise France : {len(all_notices)} AO retenus")
+    log.info(f"Expertise France : {len(all_notices)} AO retenus sur {last_page} pages"
+             + (f" ({len(failed)} page(s) illisible(s) : {failed})" if failed else ""))
+    # Trop de pages manquantes : on signale une erreur (visible dans le suivi de
+    # collecte) plutôt que d'enregistrer une lecture incomplète comme réussie.
+    if failed and len(failed) * 3 > last_page:
+        raise RuntimeError(f"Expertise France : {len(failed)} page(s) sur {last_page} illisibles "
+                           f"(serveur en erreur), lecture incomplète")
     return all_notices
 
 
