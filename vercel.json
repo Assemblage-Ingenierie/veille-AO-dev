@@ -2,12 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "fastapi",
   "regions": ["lhr1"],
-  "schedules": {
-    "collecte-quotidienne": {
-      "schedule": "18 9 * * 1-5",
-      "timezone": "Europe/Paris",
+  "crons": [
+    {
       "path": "/api/cron/daily",
-      "requestMethod": "GET"
+      "schedule": "18 8 * * 1-5"
     }
-  }
+  ]
 }
