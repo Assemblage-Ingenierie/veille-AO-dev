@@ -77,3 +77,10 @@ def test_ef_lecture_trop_incomplete_signalee(monkeypatch):
 def test_ef_derniere_page_lue_dans_la_pagination():
     assert ef._last_page(_ef_page([1], last_page=17)) == 17
     assert ef._last_page(BeautifulSoup("<html></html>", "html.parser")) == 1
+
+
+def test_bm_met_a_jour_les_dates_limites_republiees():
+    # La Banque mondiale republie un avis sous le même identifiant avec une date
+    # limite repoussée : la collecte doit écraser l'ancienne date (refresh=True).
+    import collector
+    assert collector.SOURCES["bm"][3] is True
