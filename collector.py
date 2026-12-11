@@ -15,9 +15,11 @@ import supa
 log = logging.getLogger(__name__)
 
 # clé → (libellé, module, fonction, refresh)
-#   refresh=True : un avis déjà en base voit sa deadline mise à jour (TED republie).
+#   refresh=True : un avis déjà en base voit sa deadline mise à jour et redevient actif
+#   (TED republie ; la Banque mondiale republie sous le même identifiant avec une date
+#   limite repoussée — sans cela, l'avis restait à l'ancienne date et expirait à tort).
 SOURCES = {
-    "bm":   ("Banque Mondiale",  "sources.bm",               "fetch_bm",               False),
+    "bm":   ("Banque Mondiale",  "sources.bm",               "fetch_bm",               True),
     "pnud": ("PNUD",             "sources.undp",             "fetch_undp",             False),
     "giz":  ("GIZ",              "sources.giz",              "fetch_giz",              False),
     "berd": ("BERD",             "sources.ebrd",             "fetch_ebrd",             False),
