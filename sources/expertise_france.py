@@ -86,7 +86,8 @@ def _parse_item(item) -> "dict | None":
     }
 
 
-_PAGE_LINK_RE = re.compile(r"/search/index/page/(\d+)")
+# Liens de pagination : /search/list/page-15 (format actuel) ou /search/index/page/15 (ancien).
+_PAGE_LINK_RE = re.compile(r"/search/(?:list/page-|index/page/)(\d+)")
 RETRIES = 3            # le serveur gestmax renvoie souvent une erreur 500 passagère
 RETRY_WAIT = 1.0       # secondes, doublées à chaque nouvel essai
 # Une page saine répond en < 1 s ; une page en erreur met ~20 s à renvoyer son 500.
