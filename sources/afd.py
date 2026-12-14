@@ -7,6 +7,7 @@ from datetime import date
 from dateutil import parser as dateparser
 from filters import classify
 from sources.dns_utils import get_with_doh_fallback
+from sources.undp import _detect_lang
 
 log = logging.getLogger(__name__)
 
@@ -119,7 +120,7 @@ def _parse_page(soup, today: date) -> list:
             "secteur":          secteur,
             "type_avis":        "",
             "mode_selection":   "",
-            "langue":           "Français",
+            "langue":           _detect_lang(titre),   # titres en français, anglais, espagnol…
             "date_publication": date_pub,
             "date_limite":      date_lim,
             "pays":             pays,
@@ -192,8 +193,9 @@ def fetch_afd() -> list:
             all_notices.extend(page_notices)
             log.debug(f"AFD page {page_num}/{total_pages} : {len(page_notices)} notices")
         except Exception as e:
-            log.warning(f"AFD page {page_num} échouée : {e} — continué")
-            break
+            # Une page en échec ne doit pas empêcher la lecture des suivantes.
+            log.warning(f"AFD page {page_num} échouée : {e} — page suivante")
+            continue
 
     log.info(f"AFD : {len(all_notices)} AO retenus sur {total_pages} pages")
     return all_notices

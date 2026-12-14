@@ -41,19 +41,20 @@ def test_bm_pagine_au_dela_de_500(monkeypatch):
 
 # ── Expertise France : pages en erreur passagère ─────────────────────────────
 
-def _ef_page(ids, last_page=4):
+def _ef_page(ids, last_page=4, link="/search/list/page-{p}"):
     items = "".join(
         f'<div class="list-group-item"><a href="https://expertise-france.gestmax.fr/{i}/1/x">x</a>'
         f'<h2>Mission {i}</h2></div>' for i in ids)
-    pager = "".join(f'<a href="/search/index/page/{p}">{p}</a>' for p in range(1, last_page + 1))
+    pager = "".join(f'<a href="{link.format(p=p)}">{p}</a>' for p in range(1, last_page + 1))
     return BeautifulSoup(f"<html><body>{items}{pager}</body></html>", "html.parser")
 
 
 def _fake_soups(failing):
+    import re
     pages = {1: [1, 2], 2: [3, 4], 3: [5, 6], 4: [7, 8]}
 
     def fake(session, url):
-        page = 1 if url == ef.EF_SEARCH_URL else int(url.rstrip("/").rsplit("/", 1)[1])
+        page = 1 if url == ef.EF_SEARCH_URL else int(re.search(r"(\d+)$", url.rstrip("/")).group(1))
         if page in failing:
             raise RuntimeError("500 Server Error")
         return _ef_page(pages[page])
@@ -75,8 +76,10 @@ def test_ef_lecture_trop_incomplete_signalee(monkeypatch):
 
 
 def test_ef_derniere_page_lue_dans_la_pagination():
-    assert ef._last_page(_ef_page([1], last_page=17)) == 17
+    assert ef._last_page(_ef_page([1], last_page=15)) == 15                       # format actuel
+    assert ef._last_page(_ef_page([1], last_page=17, link="/search/index/page/{p}")) == 17  # ancien
     assert ef._last_page(BeautifulSoup("<html></html>", "html.parser")) == 1
+    assert ef.EF_PAGE_URL.format(page=2).endswith("/search/list/page-2")
 
 
 def test_bm_met_a_jour_les_dates_limites_republiees():

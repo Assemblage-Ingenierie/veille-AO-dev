@@ -59,6 +59,9 @@ CASES = [
     ({"bailleur": "AFD", "titre": "Announcement of Bid Evaluation Results of Protection of Qianjiang River"}, AUTRES),
     ({"bailleur": "AFD", "titre": "The Supply and Delivery of HDPE Pipes and Fittings (Batch 3)"}, FOURNITURES),
     ({"bailleur": "AFD", "titre": "Travaux de finition du réseau d'irrigation"}, TRAVAUX),
+    ({"bailleur": "AFD", "titre": "Appointment Of An Architect: Alteration And Renovation Of Nampower Brakwater Complex"}, PI),
+    ({"bailleur": "AFD", "titre": "Lead Architect – Upgrading Of Existing Nampower Regional Office In Tsumeb"}, PI),
+    ({"bailleur": "AFD", "titre": "Cost Estimator - Individual Consultant"}, PI),
     # Autres sources
     ({"bailleur": "TED", "type_avis": "cn-standard", "titre": "Services d'architecture"}, PI),
     ({"bailleur": "Expertise France", "type_avis": "CDD", "titre": "Chargé de projet"}, AUTRES),

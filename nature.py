@@ -45,6 +45,10 @@ _PI_STRONG = _rx(
     r"terms of reference", r"twinning", r"capacity (?:building|development|works)",
     r"renforcement des capacités", r"implementation consult", r"project management unit",
     r"monitoring and evaluation", r"suivi[- ]évaluation",
+    # Nomination d'un architecte, d'un ingénieur ou d'un économiste : de la maîtrise
+    # d'œuvre, même quand le titre décrit les travaux (« Architect: Renovation of… »).
+    r"architect", r"bureau d.études", r"bureau d.etudes", r"cost estimator",
+    r"quantity surveyor", r"économiste de la construction", r"ingénieur[- ]conseil",
 )
 
 # Services courants : ni PI, ni travaux, ni fournitures.

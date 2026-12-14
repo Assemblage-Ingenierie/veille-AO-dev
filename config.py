@@ -174,7 +174,8 @@ TED_COUNTRY_NAMES = {
 #   EF_PAGE_URL   = f"{EF_BASE}/search/faceted/searchAction/set/field/vacsearchfront_secteurs/value/046/page/{{page}}"
 EF_BASE = "https://expertise-france.gestmax.fr"
 EF_SEARCH_URL = f"{EF_BASE}/search"
-EF_PAGE_URL   = f"{EF_BASE}/search/index/page/{{page}}"
+# Format des pages changé par gestmax vers le 10/12/2026 (avant : /search/index/page/N).
+EF_PAGE_URL   = f"{EF_BASE}/search/list/page-{{page}}"
 EF_TIMEOUT   = 30
 EF_MAX_PAGES = 30  # garde-fou pagination (~12 pages pour 113 offres)
 
